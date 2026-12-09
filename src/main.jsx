@@ -1,41 +1,1130 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowRight, ArrowLeft, Check, CheckCheck, ChevronDown, Download, FileText, UserRound, BriefcaseBusiness, GraduationCap, Sparkles, Languages, FolderOpen, Plus, Trash2, LayoutTemplate, Palette, ShieldCheck, RotateCcw, X, Eye, Pencil, Leaf, CircleHelp } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowLeft,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  Download,
+  FileText,
+  UserRound,
+  BriefcaseBusiness,
+  GraduationCap,
+  Sparkles,
+  Languages,
+  FolderOpen,
+  Plus,
+  Trash2,
+  LayoutTemplate,
+  Palette,
+  ShieldCheck,
+  RotateCcw,
+  X,
+  Eye,
+  Pencil,
+  Leaf,
+  CircleHelp,
+} from 'lucide-react';
 import { Document, Page, Text, View, Image, StyleSheet, pdf } from '@react-pdf/renderer';
 import './style.css';
 import { emptyCV, backup, importCV, preparePhoto, resumablePDF, saveFile } from './cv-files';
 
 const uid = () => crypto.randomUUID();
-const example = { photo:'', name: 'Alex de Vries', title: 'Product Designer', email: 'alex.devries@email.com', phone: '+31 6 1234 5678', city: 'Amsterdam, Netherlands', website: 'alexdevries.design', linkedin: 'linkedin.com/in/alexdevries', summary: 'Thoughtful product designer with 5+ years of experience turning complex problems into simple, human experiences. I bring curiosity, a collaborative mindset, and an eye for detail to every team I join.', experience: [{id:'e1',title:'Senior Product Designer',company:'Mollie',city:'Amsterdam',start:'2022-03',end:'',current:true,description:'Led the design of a new merchant dashboard, improving task completion by 28%.\nPartnered with engineers and product managers to ship accessible, intuitive experiences.\nBuilt and maintained a design system used by 4 product teams.'},{id:'e2',title:'Product Designer',company:'Studio North',city:'Utrecht',start:'2019-09',end:'2022-02',current:false,description:'Designed digital products for ambitious brands, from discovery to delivery.\nTranslated user research into clear journeys, prototypes, and polished interfaces.'}],education:[{id:'ed1',title:'BSc Communication & Multimedia Design',company:'Amsterdam University of Applied Sciences',city:'Amsterdam',start:'2015-09',end:'2019-07',description:''}], skills:'Product design, User research, Figma, Prototyping, Design systems, Accessibility', languages:[{id:'l1',name:'Dutch',level:'Native'},{id:'l2',name:'English',level:'Fluent'}],projects:[],language:'en',color:'#345648',template:'modern' };
-const sections=[['personal','Personal details',UserRound],['profile','Professional profile',FileText],['experience','Work experience',BriefcaseBusiness],['education','Education',GraduationCap],['skills','Skills',Sparkles],['languages','Languages',Languages],['projects','Projects',FolderOpen]];
-const labels={en:{profile:'Profile',experience:'Work experience',education:'Education',skills:'Skills',languages:'Languages',projects:'Projects',present:'Present'},nl:{profile:'Profiel',experience:'Werkervaring',education:'Opleiding',skills:'Vaardigheden',languages:'Talen',projects:'Projecten',present:'Heden'}};
-function date(value,lang){if(!value)return ''; return new Date(value+'-01T12:00:00').toLocaleDateString(lang==='nl'?'nl-NL':'en-GB',{month:'short',year:'numeric'});}
-function period(item,d){return [date(item.start,d.language),item.current?labels[d.language].present:date(item.end,d.language)].filter(Boolean).join(' — ');}
-function blocks(d){const t=labels[d.language];return [{title:t.profile,type:'paragraph',text:d.summary},...['experience','education'].map(key=>({title:t[key],type:'entries',items:d[key]})),{title:t.skills,type:'paragraph',text:d.skills.split(',').map(s=>s.trim()).filter(Boolean).join('  ·  ')},{title:t.languages,type:'paragraph',text:d.languages.filter(l=>l.name).map(l=>l.name+' — '+(d.language==='nl'?({Native:'Moedertaal',Fluent:'Vloeiend',Advanced:'Gevorderd',Intermediate:'Gemiddeld',Basic:'Basis'}[l.level]||l.level):l.level)).join('   ·   ')},{title:t.projects,type:'entries',items:d.projects}].filter(b=>b.text||b.items?.length);}
-const ps=StyleSheet.create({page:{padding:42,fontFamily:'Helvetica',fontSize:9,lineHeight:1.55,color:'#303b36'},name:{fontSize:28,fontFamily:'Helvetica-Bold',lineHeight:1.2},role:{fontSize:13,marginTop:5},contact:{fontSize:8,color:'#637169',marginTop:12},section:{marginTop:18},heading:{fontSize:10,fontFamily:'Helvetica-Bold',letterSpacing:1.3,paddingBottom:5,borderBottomWidth:0.6,borderBottomColor:'#dce3de',marginBottom:8},entry:{marginBottom:10},row:{flexDirection:'row',justifyContent:'space-between',gap:12},job:{fontFamily:'Helvetica-Bold',fontSize:10,flex:1},dates:{fontSize:8,color:'#637169'},company:{fontSize:9,marginBottom:4},bullet:{flexDirection:'row',gap:5,marginBottom:2},footer:{position:'absolute',bottom:20,left:42,right:42,fontSize:8,color:'#839087',textAlign:'right'}});
-function PDFDocument({data:d}){return <Document title={`${d.name || 'My'} CV`} author={d.name}><Page size="A4" style={[ps.page,d.template==='classic'?{fontFamily:'Times-Roman'}:{}]}><View style={{borderTopWidth:d.template==='modern'?4:0,borderTopColor:d.color,paddingTop:16,paddingRight:d.photo?84:0,minHeight:d.photo?105:0}}>{d.photo&&<Image src={d.photo} style={{position:'absolute',right:0,top:16,width:68,height:68,borderRadius:34,objectFit:'cover'}}/>}<Text style={[ps.name,{color:d.color}]}>{d.name||'Your name'}</Text><Text style={[ps.role,{color:d.color}]}>{d.title}</Text><Text style={ps.contact}>{[d.email,d.phone,d.city,d.website,d.linkedin].filter(Boolean).join('   •   ')}</Text></View>{blocks(d).map(b=><View key={b.title} style={ps.section}><Text minPresenceAhead={40} style={[ps.heading,{color:d.color}]}>{b.title.toUpperCase()}</Text>{b.type==='paragraph'?<Text>{b.text}</Text>:b.items.map(item=><View key={item.id} style={ps.entry}><View minPresenceAhead={35} style={ps.row}><Text style={ps.job}>{item.title}</Text><Text style={ps.dates}>{period(item,d)}</Text></View><Text minPresenceAhead={20} style={[ps.company,{color:d.color}]}>{[item.company,item.city].filter(Boolean).join(' · ')}</Text>{item.description.split('\n').filter(Boolean).map((line,i)=><View key={i} style={ps.bullet}><Text>•</Text><Text style={{flex:1}}>{line}</Text></View>)}</View>)}</View>)}<Text fixed style={ps.footer} render={({pageNumber,totalPages})=>`${pageNumber} / ${totalPages}`}/></Page></Document>}
-function Field({label,value,onChange,wide,type='text',placeholder}){return <label className={'field '+(wide?'wide':'')}><span>{label}</span><input type={type} value={value||''} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></label>}
-function App(){const [data,setData]=useState(()=>{try{const saved=JSON.parse(localStorage.getItem('folio-cv-v1'));return saved&&Array.isArray(saved.experience)&&Array.isArray(saved.education)&&Array.isArray(saved.languages)&&Array.isArray(saved.projects)?{...example,...saved}:example;}catch{return example;}});const [active,setActive]=useState('personal');const [tab,setTab]=useState('content');const [mobile,setMobile]=useState(false);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [saved,setSaved]=useState(true);const [reset,setReset]=useState(false);const [help,setHelp]=useState(false);const photoInput=useRef(null);const importInput=useRef(null);const [importing,setImporting]=useState(false);const [photoBusy,setPhotoBusy]=useState(false);const [pendingImport,setPendingImport]=useState(null);
-useEffect(()=>{setSaved(false);const id=setTimeout(()=>{try{localStorage.setItem('folio-cv-v1',JSON.stringify(data));setSaved(true);}catch{setNotice('Browser storage is full or unavailable. Download your PDF to keep your CV.');}},500);return()=>clearTimeout(id)},[data]);
-const update=(key,value)=>setData(d=>({...d,[key]:value}));const changeItem=(key,id,field,value)=>update(key,data[key].map(i=>i.id===id?{...i,[field]:value}:i));const remove=(key,id)=>update(key,data[key].filter(i=>i.id!==id));const add=(key)=>update(key,[...data[key],key==='languages'?{id:uid(),name:'',level:'Fluent'}:{id:uid(),title:'',company:'',city:'',start:'',end:'',current:false,description:''}]);
-async function download(){setBusy(true);try{const blob=await resumablePDF(await pdf(<PDFDocument data={data}/>).toBlob(),data);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`${data.name.trim().replace(/[^\p{L}\p{N} -]/gu,'')||'My'} - CV.pdf`;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);setNotice('Your PDF is ready. Good luck with your next chapter!');}catch(e){console.error(e);setNotice('The PDF could not be created. Please try again.');}finally{setBusy(false)}}
-async function uploadPhoto(event){const file=event.target.files?.[0];event.target.value='';if(!file)return;setPhotoBusy(true);try{update('photo',await preparePhoto(file));}catch(error){setNotice(error.message||'This photo could not be opened.');}finally{setPhotoBusy(false);}}
-async function handleImport(event){const file=event.target.files?.[0];event.target.value='';if(!file)return;setImporting(true);try{setPendingImport({...await importCV(file),filename:file.name});}catch(error){setNotice(error.message||'This file could not be imported.');}finally{setImporting(false);}}
-function downloadBackup(){saveFile(new Blob([backup(data)],{type:'application/json'}),`${data.name||'My'} - Folio CV.json`);}
-const progress=[data.name&&data.email,data.summary,data.experience.length,data.education.length,data.skills,data.languages.length].filter(Boolean).length;
-return <><header className="topbar"><a className="brand" href="#" aria-label="Folio home"><span className="brand-icon"><Leaf size={22}/></span>folio<span className="brand-dot">.</span></a><div className="header-middle"><span>My workspace</span><span className="slash">/</span><b>Untitled CV</b><span className="draft">DRAFT</span></div><div className="header-actions"><input hidden ref={importInput} type="file" accept=".pdf,.json" aria-label="Import CV file" onChange={handleImport}/><button className="secondary" onClick={()=>importInput.current.click()} disabled={importing}>{importing?'Importing…':'Import CV'}</button><button className="secondary backup-button" onClick={downloadBackup}>Save editable copy</button><span className="save-status"><CheckCheck size={16}/>{saved?'All changes saved':'Saving…'}</span><button className="primary" onClick={download} disabled={busy}><Download size={16}/>{busy?'Preparing PDF…':'Download PDF'}</button></div></header>
-<div className="app-shell"><aside className="sidebar"><div className="workspace-label">YOUR NEXT CHAPTER</div><h2>Make it yours.</h2><p>A little about you.<br/>A world of possibilities.</p><div className="steps-label">BUILD YOUR CV</div><nav>{sections.map(([key,title,Icon],index)=><button key={key} onClick={()=>{setActive(key);setTab('content');setMobile(false)}} className={active===key&&tab==='content'?'nav-item active':'nav-item'}><Icon size={18}/><span>{title}</span>{index<6&&[data.name&&data.email,data.summary,data.experience.length,data.education.length,data.skills,data.languages.length][index]?<Check size={14} className="nav-check"/>:null}</button>)}</nav><div className="sidebar-bottom"><div className="completion"><span>Your CV is taking shape</span><b>{Math.round(progress/6*100)}%</b><div className="progress"><i style={{width:`${progress/6*100}%`}}/></div><small>{progress===6?'Looking good! Make every detail yours.':'Keep going. Your next opportunity awaits.'}</small></div><button className="help-button" onClick={()=>setHelp(true)}><CircleHelp size={17}/> A little guidance <ArrowRight size={14}/></button><div className="made-for"><span className="flag"/> Made for your next move in NL</div></div></aside>
-<main className={'editor '+(mobile?'mobile-hidden':'')}><div className="editor-top"><div className="eyebrow">THE CV BUILDER</div><h1>Your story. Beautifully told.</h1><p>Let’s turn your experience into your next opportunity.</p></div><div className="editor-tabs"><button className={tab==='content'?'selected':''} onClick={()=>setTab('content')}><Pencil size={15}/> Content</button><button className={tab==='design'?'selected':''} onClick={()=>setTab('design')}><Palette size={15}/> Design & layout</button><button className="mobile-preview" onClick={()=>setMobile(true)}><Eye size={15}/> Preview</button></div>
-{tab==='content'?<div className="editor-content"><div className="section-heading"><span className="section-number">0{sections.findIndex(s=>s[0]===active)+1}</span><div><h2>{sections.find(s=>s[0]===active)[1]}</h2><p>{({personal:'Start with the essentials. Make it easy to reach you.',profile:'A short introduction that sounds like you.',experience:'Show what you did — and the difference you made.',education:'Your learning journey, from the ground up.',skills:'The things you bring to the table.',languages:'Make your language skills part of your story.',projects:'Give your personal work a place to shine.'})[active]}</p></div></div>
-{active==='personal'&&<><div className="photo-editor"><div className="photo-avatar">{data.photo?<img src={data.photo} alt="Your profile"/>:<UserRound size={28}/>}</div><div><b>Profile photo <span>(optional)</span></b><p>JPG, PNG or WebP · up to 10 MB · centred square crop</p><div className="photo-actions"><input hidden ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile photo file" onChange={uploadPhoto}/><button className="secondary" disabled={photoBusy} onClick={()=>photoInput.current.click()}>{photoBusy?'Processing…':data.photo?'Change photo':'Upload photo'}</button>{data.photo&&<button className="icon-button" onClick={()=>update('photo','')} aria-label="Remove profile photo"><Trash2 size={16}/></button>}</div></div></div><div className="form-grid"><Field label="Full name" value={data.name} onChange={v=>update('name',v)} wide/><Field label="Professional title" value={data.title} onChange={v=>update('title',v)} wide/><Field label="Email address" type="email" value={data.email} onChange={v=>update('email',v)}/><Field label="Phone number" type="tel" value={data.phone} onChange={v=>update('phone',v)}/><Field label="City & country" value={data.city} onChange={v=>update('city',v)} wide/><Field label="Website or portfolio (optional)" value={data.website} onChange={v=>update('website',v)} wide/><Field label="LinkedIn (optional)" value={data.linkedin} onChange={v=>update('linkedin',v)} wide/></div><div className="tip"><span>✧</span><p><b>A small tip for a strong start</b>Your city is enough. Keep your full address, BSN, and other sensitive details off your CV.</p></div></>}
-{active==='profile'&&<label className="field"><span>Professional summary</span><textarea rows={8} value={data.summary} onChange={e=>update('summary',e.target.value)} placeholder="Introduce your experience, strengths, and what you're looking for."/><small>Keep it focused: 3–4 sentences is a great start.</small></label>}
-{['experience','education','projects'].includes(active)&&<>{data[active].map((item,index)=><div className="entry-editor" key={item.id}><div className="entry-title"><b>{item.title||`New ${active==='experience'?'position':active==='education'?'education':'project'}`}</b><button className="icon-button danger" aria-label={`Delete ${item.title||'entry'}`} onClick={()=>remove(active,item.id)}><Trash2 size={16}/></button></div><div className="form-grid"><Field wide label={active==='experience'?'Job title':active==='education'?'Degree or qualification':'Project name'} value={item.title} onChange={v=>changeItem(active,item.id,'title',v)}/><Field wide label={active==='experience'?'Employer':active==='education'?'School or university':'Organisation or website'} value={item.company} onChange={v=>changeItem(active,item.id,'company',v)}/><Field wide label="Location" value={item.city} onChange={v=>changeItem(active,item.id,'city',v)}/><Field label="Start date" type="month" value={item.start} onChange={v=>changeItem(active,item.id,'start',v)}/>{!item.current&&<Field label="End date" type="month" value={item.end} onChange={v=>changeItem(active,item.id,'end',v)}/>}<label className="checkbox wide"><input type="checkbox" checked={item.current||false} onChange={e=>changeItem(active,item.id,'current',e.target.checked)}/> {active==='experience'?'I currently work here':'Ongoing'}</label><label className="field wide"><span>Description & achievements</span><textarea rows={5} value={item.description} onChange={e=>changeItem(active,item.id,'description',e.target.value)} placeholder="Add one achievement per line."/><small>Each new line becomes a bullet point.</small></label></div></div>)}<button className="add-button" onClick={()=>add(active)}><Plus size={16}/>Add {active==='experience'?'work experience':active==='education'?'education':'project'}</button></>}
-{active==='skills'&&<><label className="field"><span>Your skills</span><textarea rows={5} value={data.skills} onChange={e=>update('skills',e.target.value)} placeholder="Project management, Excel, Communication"/><small>Separate each skill with a comma.</small></label><div className="skill-chips">{data.skills.split(',').filter(s=>s.trim()).map((s,i)=><span key={i}>{s.trim()}</span>)}</div></>}
-{active==='languages'&&<>{data.languages.map(item=><div className="language-row" key={item.id}><Field label="Language" value={item.name} onChange={v=>changeItem('languages',item.id,'name',v)}/><label className="field"><span>Proficiency</span><select value={item.level} onChange={e=>changeItem('languages',item.id,'level',e.target.value)}>{['Native','Fluent','Advanced','Intermediate','Basic'].map(l=><option key={l}>{l}</option>)}</select></label><button className="icon-button danger" aria-label={`Delete ${item.name||'language'}`} onClick={()=>remove('languages',item.id)}><Trash2 size={16}/></button></div>)}<button className="add-button" onClick={()=>add('languages')}><Plus size={16}/>Add language</button></>}
-<div className="editor-footer"><span><ShieldCheck size={14}/> Your details stay in this browser</span><button className="primary" onClick={()=>{const i=sections.findIndex(s=>s[0]===active);if(i<6)setActive(sections[i+1][0]);else setTab('design')}}>Continue <ArrowRight size={16}/></button></div></div>:<div className="editor-content"><div className="section-heading"><span className="section-number"><Palette size={20}/></span><div><h2>A style that feels like you</h2><p>A few thoughtful details make all the difference.</p></div></div><label className="field"><span>CV language</span><select value={data.language} onChange={e=>update('language',e.target.value)}><option value="en">English</option><option value="nl">Nederlands</option></select><small>Changes section headings and dates. Write your own content in your chosen language.</small></label><h3 className="design-label">Choose your template</h3><div className="template-options">{['modern','classic'].map(t=><button key={t} className={'template-option '+(data.template===t?'chosen':'')} onClick={()=>update('template',t)}><div className={'mini-page '+t}><b>Alex de Vries</b><i/><i/><strong>EXPERIENCE</strong><i/><i/><i/><strong>EDUCATION</strong><i/><i/></div><span>{t==='modern'?'The Amsterdam':'The Classic'}{data.template===t&&<Check size={15}/>}</span></button>)}</div><h3 className="design-label">Accent colour</h3><div className="swatches">{['#345648','#253e60','#6c4656','#625441','#282c31'].map((c,i)=><button key={c} aria-label={['Forest green','Navy blue','Berry','Warm taupe','Charcoal'][i]} aria-pressed={data.color===c} style={{background:c}} onClick={()=>update('color',c)}>{data.color===c&&<Check size={18}/>}</button>)}</div><button className="reset-button" onClick={()=>setReset(true)}><RotateCcw size={15}/> Start with a blank CV</button></div>}
-</main><section className={'preview-pane '+(mobile?'mobile-visible':'')}><div className="preview-toolbar"><span><span className="live-dot"/> LIVE PREVIEW</span><div><span className="a4-tag">A4</span><button className="mobile-back icon-button" aria-label="Back to editor" onClick={()=>setMobile(false)}><X size={18}/></button></div></div><div className="paper-wrap"><article className={'cv-paper '+data.template} style={{'--cv-accent':data.color}}><div className={'cv-header '+(data.photo?'with-photo':'')}>{data.photo&&<img className="cv-photo" src={data.photo} alt="Profile portrait"/>}<h1>{data.name||'Your name'}</h1><h2>{data.title||'Your professional title'}</h2><div className="cv-contact">{[data.email,data.phone,data.city,data.website,data.linkedin].filter(Boolean).map(v=><span key={v}>{v}</span>)}</div></div>{blocks(data).map(b=><section className="cv-section" key={b.title}><h3>{b.title}</h3>{b.type==='paragraph'?<p>{b.text}</p>:b.items.map(item=><div className="cv-entry" key={item.id}><div className="cv-entry-heading"><h4>{item.title||'Untitled'}</h4><span>{period(item,data)}</span></div><div className="cv-company">{[item.company,item.city].filter(Boolean).join(' · ')}</div>{item.description&&<ul>{item.description.split('\n').filter(Boolean).map((line,i)=><li key={i}>{line}</li>)}</ul>}</div>)}</section>)}<div className="cv-page-bottom">{data.name} <span>Curriculum vitae</span></div></article></div><div className="preview-caption"><ShieldCheck size={14}/><span>A4 format · Text-based PDF · Ready for your next step</span></div><p className="pagination-note">Longer CVs automatically flow onto more pages in your PDF.</p><div className="preview-bottom"><span>Good things start with a great first impression.</span><Leaf size={19}/></div></section></div>
-{notice&&<div className="toast" role="status"><Check size={18}/>{notice}<button className="icon-button" aria-label="Dismiss notification" onClick={()=>setNotice('')}><X size={16}/></button></div>}
-{pendingImport&&<div className="modal-backdrop"><div className="modal import-modal" role="dialog" aria-modal="true" aria-label="Review CV import"><button className="modal-close icon-button" aria-label="Cancel import" onClick={()=>setPendingImport(null)}><X size={20}/></button><FileText size={28}/><h2>Continue where you left off.</h2><p className="import-filename">{pendingImport.filename}</p><p>{pendingImport.exact?'Your editable CV, including its photo and design, is ready to restore.':'We extracted the text from this PDF. Review all fields after importing: jobs may be grouped together and dates, contact details, and photos may need to be added manually.'}</p><div className="import-summary"><b>{pendingImport.data.name||'Imported CV'}</b><span>{pendingImport.data.title}</span></div>{pendingImport.text&&<details><summary>View extracted text</summary><pre>{pendingImport.text}</pre></details>}<p>Importing replaces the current draft. Save an editable copy first if you want to keep it.</p><div className="import-actions"><button className="secondary" onClick={downloadBackup}>Save current CV</button><button className="primary" onClick={()=>{setData(pendingImport.data);setPendingImport(null);setActive('personal');setTab('content');setMobile(false);setNotice('CV imported. Review your details and keep editing.');}}>Import & continue <ArrowRight size={15}/></button></div></div></div>}
-{(reset||help)&&<div className="modal-backdrop" onClick={()=>{setReset(false);setHelp(false)}}><div className="modal" role="dialog" aria-modal="true" aria-label={reset?'Start a new CV':'CV guidance'} onClick={e=>e.stopPropagation()}><button className="modal-close icon-button" aria-label="Close dialog" onClick={()=>{setReset(false);setHelp(false)}}><X size={20}/></button><Leaf size={28}/><h2>{reset?'A fresh start?':'Make your next move count.'}</h2>{reset?<><p>This replaces the CV saved in this browser. Download your current CV first if you want to keep it.</p><button className="primary" onClick={()=>{setData({...emptyCV});setReset(false);setTab('content');setActive('personal')}}>Start a blank CV <ArrowRight size={16}/></button></>:<><p>Start with the example and replace it with your own details, or choose “Start with a blank CV” under Design & layout.</p><ul><li>Put your most recent experience first.</li><li>Focus on achievements and concrete results.</li><li>Use Dutch or English to match the vacancy.</li><li>Keep details relevant to the role you want.</li></ul><p>Your work saves on this device. Download your PDF when you’re ready to apply.</p></>}</div></div>}
-</>}
-createRoot(document.getElementById('root')).render(<App/>);
+const example = {
+  photo: '',
+  name: 'Alex de Vries',
+  title: 'Product Designer',
+  email: 'alex.devries@email.com',
+  phone: '+31 6 1234 5678',
+  city: 'Amsterdam, Netherlands',
+  website: 'alexdevries.design',
+  linkedin: 'linkedin.com/in/alexdevries',
+  summary:
+    'Thoughtful product designer with 5+ years of experience turning complex problems into simple, human experiences. I bring curiosity, a collaborative mindset, and an eye for detail to every team I join.',
+  experience: [
+    {
+      id: 'e1',
+      title: 'Senior Product Designer',
+      company: 'Mollie',
+      city: 'Amsterdam',
+      start: '2022-03',
+      end: '',
+      current: true,
+      description:
+        'Led the design of a new merchant dashboard, improving task completion by 28%.\nPartnered with engineers and product managers to ship accessible, intuitive experiences.\nBuilt and maintained a design system used by 4 product teams.',
+    },
+    {
+      id: 'e2',
+      title: 'Product Designer',
+      company: 'Studio North',
+      city: 'Utrecht',
+      start: '2019-09',
+      end: '2022-02',
+      current: false,
+      description:
+        'Designed digital products for ambitious brands, from discovery to delivery.\nTranslated user research into clear journeys, prototypes, and polished interfaces.',
+    },
+  ],
+  education: [
+    {
+      id: 'ed1',
+      title: 'BSc Communication & Multimedia Design',
+      company: 'Amsterdam University of Applied Sciences',
+      city: 'Amsterdam',
+      start: '2015-09',
+      end: '2019-07',
+      description: '',
+    },
+  ],
+  skills: 'Product design, User research, Figma, Prototyping, Design systems, Accessibility',
+  languages: [
+    { id: 'l1', name: 'Dutch', level: 'Native' },
+    { id: 'l2', name: 'English', level: 'Fluent' },
+  ],
+  projects: [],
+  language: 'en',
+  color: '#345648',
+  template: 'modern',
+};
+const sections = [
+  ['personal', 'Personal details', UserRound],
+  ['profile', 'Professional profile', FileText],
+  ['experience', 'Work experience', BriefcaseBusiness],
+  ['education', 'Education', GraduationCap],
+  ['skills', 'Skills', Sparkles],
+  ['languages', 'Languages', Languages],
+  ['projects', 'Projects', FolderOpen],
+];
+const labels = {
+  en: {
+    profile: 'Profile',
+    experience: 'Work experience',
+    education: 'Education',
+    skills: 'Skills',
+    languages: 'Languages',
+    projects: 'Projects',
+    present: 'Present',
+  },
+  nl: {
+    profile: 'Profiel',
+    experience: 'Werkervaring',
+    education: 'Opleiding',
+    skills: 'Vaardigheden',
+    languages: 'Talen',
+    projects: 'Projecten',
+    present: 'Heden',
+  },
+};
+function date(value, lang) {
+  if (!value) return '';
+  return new Date(value + '-01T12:00:00').toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB', {
+    month: 'short',
+    year: 'numeric',
+  });
+}
+function period(item, d) {
+  return [
+    date(item.start, d.language),
+    item.current ? labels[d.language].present : date(item.end, d.language),
+  ]
+    .filter(Boolean)
+    .join(' — ');
+}
+function blocks(d) {
+  const t = labels[d.language];
+  return [
+    { title: t.profile, type: 'paragraph', text: d.summary },
+    ...['experience', 'education'].map((key) => ({
+      title: t[key],
+      type: 'entries',
+      items: d[key],
+    })),
+    {
+      title: t.skills,
+      type: 'paragraph',
+      text: d.skills
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .join('  ·  '),
+    },
+    {
+      title: t.languages,
+      type: 'paragraph',
+      text: d.languages
+        .filter((l) => l.name)
+        .map(
+          (l) =>
+            l.name +
+            ' — ' +
+            (d.language === 'nl'
+              ? {
+                  Native: 'Moedertaal',
+                  Fluent: 'Vloeiend',
+                  Advanced: 'Gevorderd',
+                  Intermediate: 'Gemiddeld',
+                  Basic: 'Basis',
+                }[l.level] || l.level
+              : l.level),
+        )
+        .join('   ·   '),
+    },
+    { title: t.projects, type: 'entries', items: d.projects },
+  ].filter((b) => b.text || b.items?.length);
+}
+const ps = StyleSheet.create({
+  page: { padding: 42, fontFamily: 'Helvetica', fontSize: 9, lineHeight: 1.55, color: '#303b36' },
+  name: { fontSize: 28, fontFamily: 'Helvetica-Bold', lineHeight: 1.2 },
+  role: { fontSize: 13, marginTop: 5 },
+  contact: { fontSize: 8, color: '#637169', marginTop: 12 },
+  section: { marginTop: 18 },
+  heading: {
+    fontSize: 10,
+    fontFamily: 'Helvetica-Bold',
+    letterSpacing: 1.3,
+    paddingBottom: 5,
+    borderBottomWidth: 0.6,
+    borderBottomColor: '#dce3de',
+    marginBottom: 8,
+  },
+  entry: { marginBottom: 10 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  job: { fontFamily: 'Helvetica-Bold', fontSize: 10, flex: 1 },
+  dates: { fontSize: 8, color: '#637169' },
+  company: { fontSize: 9, marginBottom: 4 },
+  bullet: { flexDirection: 'row', gap: 5, marginBottom: 2 },
+  footer: {
+    position: 'absolute',
+    bottom: 20,
+    left: 42,
+    right: 42,
+    fontSize: 8,
+    color: '#839087',
+    textAlign: 'right',
+  },
+});
+function PDFDocument({ data: d }) {
+  return (
+    <Document title={`${d.name || 'My'} CV`} author={d.name}>
+      <Page
+        size="A4"
+        style={[ps.page, d.template === 'classic' ? { fontFamily: 'Times-Roman' } : {}]}
+      >
+        <View
+          style={{
+            borderTopWidth: d.template === 'modern' ? 4 : 0,
+            borderTopColor: d.color,
+            paddingTop: 16,
+            paddingRight: d.photo ? 84 : 0,
+            minHeight: d.photo ? 105 : 0,
+          }}
+        >
+          {d.photo && (
+            <Image
+              src={d.photo}
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: 16,
+                width: 68,
+                height: 68,
+                borderRadius: 34,
+                objectFit: 'cover',
+              }}
+            />
+          )}
+          <Text style={[ps.name, { color: d.color }]}>{d.name || 'Your name'}</Text>
+          <Text style={[ps.role, { color: d.color }]}>{d.title}</Text>
+          <Text style={ps.contact}>
+            {[d.email, d.phone, d.city, d.website, d.linkedin].filter(Boolean).join('   •   ')}
+          </Text>
+        </View>
+        {blocks(d).map((b) => (
+          <View key={b.title} style={ps.section}>
+            <Text minPresenceAhead={40} style={[ps.heading, { color: d.color }]}>
+              {b.title.toUpperCase()}
+            </Text>
+            {b.type === 'paragraph' ? (
+              <Text>{b.text}</Text>
+            ) : (
+              b.items.map((item) => (
+                <View key={item.id} style={ps.entry}>
+                  <View minPresenceAhead={35} style={ps.row}>
+                    <Text style={ps.job}>{item.title}</Text>
+                    <Text style={ps.dates}>{period(item, d)}</Text>
+                  </View>
+                  <Text minPresenceAhead={20} style={[ps.company, { color: d.color }]}>
+                    {[item.company, item.city].filter(Boolean).join(' · ')}
+                  </Text>
+                  {item.description
+                    .split('\n')
+                    .filter(Boolean)
+                    .map((line, i) => (
+                      <View key={i} style={ps.bullet}>
+                        <Text>•</Text>
+                        <Text style={{ flex: 1 }}>{line}</Text>
+                      </View>
+                    ))}
+                </View>
+              ))
+            )}
+          </View>
+        ))}
+        <Text
+          fixed
+          style={ps.footer}
+          render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`}
+        />
+      </Page>
+    </Document>
+  );
+}
+function Field({ label, value, onChange, wide, type = 'text', placeholder }) {
+  return (
+    <label className={'field ' + (wide ? 'wide' : '')}>
+      <span>{label}</span>
+      <input
+        type={type}
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+      />
+    </label>
+  );
+}
+function App() {
+  const [data, setData] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('folio-cv-v1'));
+      return saved &&
+        Array.isArray(saved.experience) &&
+        Array.isArray(saved.education) &&
+        Array.isArray(saved.languages) &&
+        Array.isArray(saved.projects)
+        ? { ...example, ...saved }
+        : example;
+    } catch {
+      return example;
+    }
+  });
+  const [active, setActive] = useState('personal');
+  const [tab, setTab] = useState('content');
+  const [mobile, setMobile] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [saved, setSaved] = useState(true);
+  const [reset, setReset] = useState(false);
+  const [help, setHelp] = useState(false);
+  const photoInput = useRef(null);
+  const importInput = useRef(null);
+  const [importing, setImporting] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [pendingImport, setPendingImport] = useState(null);
+  useEffect(() => {
+    setSaved(false);
+    const id = setTimeout(() => {
+      try {
+        localStorage.setItem('folio-cv-v1', JSON.stringify(data));
+        setSaved(true);
+      } catch {
+        setNotice('Browser storage is full or unavailable. Download your PDF to keep your CV.');
+      }
+    }, 500);
+    return () => clearTimeout(id);
+  }, [data]);
+  const update = (key, value) => setData((d) => ({ ...d, [key]: value }));
+  const changeItem = (key, id, field, value) =>
+    update(
+      key,
+      data[key].map((i) => (i.id === id ? { ...i, [field]: value } : i)),
+    );
+  const remove = (key, id) =>
+    update(
+      key,
+      data[key].filter((i) => i.id !== id),
+    );
+  const add = (key) =>
+    update(key, [
+      ...data[key],
+      key === 'languages'
+        ? { id: uid(), name: '', level: 'Fluent' }
+        : {
+            id: uid(),
+            title: '',
+            company: '',
+            city: '',
+            start: '',
+            end: '',
+            current: false,
+            description: '',
+          },
+    ]);
+  async function download() {
+    setBusy(true);
+    try {
+      const blob = await resumablePDF(await pdf(<PDFDocument data={data} />).toBlob(), data);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${data.name.trim().replace(/[^\p{L}\p{N} -]/gu, '') || 'My'} - CV.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setNotice('Your PDF is ready. Good luck with your next chapter!');
+    } catch (e) {
+      console.error(e);
+      setNotice('The PDF could not be created. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function uploadPhoto(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setPhotoBusy(true);
+    try {
+      update('photo', await preparePhoto(file));
+    } catch (error) {
+      setNotice(error.message || 'This photo could not be opened.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+  async function handleImport(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setImporting(true);
+    try {
+      setPendingImport({ ...(await importCV(file)), filename: file.name });
+    } catch (error) {
+      setNotice(error.message || 'This file could not be imported.');
+    } finally {
+      setImporting(false);
+    }
+  }
+  function downloadBackup() {
+    saveFile(
+      new Blob([backup(data)], { type: 'application/json' }),
+      `${data.name || 'My'} - Folio CV.json`,
+    );
+  }
+  const progress = [
+    data.name && data.email,
+    data.summary,
+    data.experience.length,
+    data.education.length,
+    data.skills,
+    data.languages.length,
+  ].filter(Boolean).length;
+  return (
+    <>
+      <header className="topbar">
+        <a className="brand" href="#" aria-label="Folio home">
+          <span className="brand-icon">
+            <Leaf size={22} />
+          </span>
+          folio<span className="brand-dot">.</span>
+        </a>
+        <div className="header-middle">
+          <span>My workspace</span>
+          <span className="slash">/</span>
+          <b>Untitled CV</b>
+          <span className="draft">DRAFT</span>
+        </div>
+        <div className="header-actions">
+          <input
+            hidden
+            ref={importInput}
+            type="file"
+            accept=".pdf,.json"
+            aria-label="Import CV file"
+            onChange={handleImport}
+          />
+          <button
+            className="secondary"
+            onClick={() => importInput.current.click()}
+            disabled={importing}
+          >
+            {importing ? 'Importing…' : 'Import CV'}
+          </button>
+          <button className="secondary backup-button" onClick={downloadBackup}>
+            Save editable copy
+          </button>
+          <span className="save-status">
+            <CheckCheck size={16} />
+            {saved ? 'All changes saved' : 'Saving…'}
+          </span>
+          <button className="primary" onClick={download} disabled={busy}>
+            <Download size={16} />
+            {busy ? 'Preparing PDF…' : 'Download PDF'}
+          </button>
+        </div>
+      </header>
+      <div className="app-shell">
+        <aside className="sidebar">
+          <div className="workspace-label">YOUR NEXT CHAPTER</div>
+          <h2>Make it yours.</h2>
+          <p>
+            A little about you.
+            <br />A world of possibilities.
+          </p>
+          <div className="steps-label">BUILD YOUR CV</div>
+          <nav>
+            {sections.map(([key, title, Icon], index) => (
+              <button
+                key={key}
+                onClick={() => {
+                  setActive(key);
+                  setTab('content');
+                  setMobile(false);
+                }}
+                className={active === key && tab === 'content' ? 'nav-item active' : 'nav-item'}
+              >
+                <Icon size={18} />
+                <span>{title}</span>
+                {index < 6 &&
+                [
+                  data.name && data.email,
+                  data.summary,
+                  data.experience.length,
+                  data.education.length,
+                  data.skills,
+                  data.languages.length,
+                ][index] ? (
+                  <Check size={14} className="nav-check" />
+                ) : null}
+              </button>
+            ))}
+          </nav>
+          <div className="sidebar-bottom">
+            <div className="completion">
+              <span>Your CV is taking shape</span>
+              <b>{Math.round((progress / 6) * 100)}%</b>
+              <div className="progress">
+                <i style={{ width: `${(progress / 6) * 100}%` }} />
+              </div>
+              <small>
+                {progress === 6
+                  ? 'Looking good! Make every detail yours.'
+                  : 'Keep going. Your next opportunity awaits.'}
+              </small>
+            </div>
+            <button className="help-button" onClick={() => setHelp(true)}>
+              <CircleHelp size={17} /> A little guidance <ArrowRight size={14} />
+            </button>
+            <div className="made-for">
+              <span className="flag" /> Made for your next move in NL
+            </div>
+          </div>
+        </aside>
+        <main className={'editor ' + (mobile ? 'mobile-hidden' : '')}>
+          <div className="editor-top">
+            <div className="eyebrow">THE CV BUILDER</div>
+            <h1>Your story. Beautifully told.</h1>
+            <p>Let’s turn your experience into your next opportunity.</p>
+          </div>
+          <div className="editor-tabs">
+            <button
+              className={tab === 'content' ? 'selected' : ''}
+              onClick={() => setTab('content')}
+            >
+              <Pencil size={15} /> Content
+            </button>
+            <button className={tab === 'design' ? 'selected' : ''} onClick={() => setTab('design')}>
+              <Palette size={15} /> Design & layout
+            </button>
+            <button className="mobile-preview" onClick={() => setMobile(true)}>
+              <Eye size={15} /> Preview
+            </button>
+          </div>
+          {tab === 'content' ? (
+            <div className="editor-content">
+              <div className="section-heading">
+                <span className="section-number">
+                  0{sections.findIndex((s) => s[0] === active) + 1}
+                </span>
+                <div>
+                  <h2>{sections.find((s) => s[0] === active)[1]}</h2>
+                  <p>
+                    {
+                      {
+                        personal: 'Start with the essentials. Make it easy to reach you.',
+                        profile: 'A short introduction that sounds like you.',
+                        experience: 'Show what you did — and the difference you made.',
+                        education: 'Your learning journey, from the ground up.',
+                        skills: 'The things you bring to the table.',
+                        languages: 'Make your language skills part of your story.',
+                        projects: 'Give your personal work a place to shine.',
+                      }[active]
+                    }
+                  </p>
+                </div>
+              </div>
+              {active === 'personal' && (
+                <>
+                  <div className="photo-editor">
+                    <div className="photo-avatar">
+                      {data.photo ? (
+                        <img src={data.photo} alt="Your profile" />
+                      ) : (
+                        <UserRound size={28} />
+                      )}
+                    </div>
+                    <div>
+                      <b>
+                        Profile photo <span>(optional)</span>
+                      </b>
+                      <p>JPG, PNG or WebP · up to 10 MB · centred square crop</p>
+                      <div className="photo-actions">
+                        <input
+                          hidden
+                          ref={photoInput}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          aria-label="Profile photo file"
+                          onChange={uploadPhoto}
+                        />
+                        <button
+                          className="secondary"
+                          disabled={photoBusy}
+                          onClick={() => photoInput.current.click()}
+                        >
+                          {photoBusy ? 'Processing…' : data.photo ? 'Change photo' : 'Upload photo'}
+                        </button>
+                        {data.photo && (
+                          <button
+                            className="icon-button"
+                            onClick={() => update('photo', '')}
+                            aria-label="Remove profile photo"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="form-grid">
+                    <Field
+                      label="Full name"
+                      value={data.name}
+                      onChange={(v) => update('name', v)}
+                      wide
+                    />
+                    <Field
+                      label="Professional title"
+                      value={data.title}
+                      onChange={(v) => update('title', v)}
+                      wide
+                    />
+                    <Field
+                      label="Email address"
+                      type="email"
+                      value={data.email}
+                      onChange={(v) => update('email', v)}
+                    />
+                    <Field
+                      label="Phone number"
+                      type="tel"
+                      value={data.phone}
+                      onChange={(v) => update('phone', v)}
+                    />
+                    <Field
+                      label="City & country"
+                      value={data.city}
+                      onChange={(v) => update('city', v)}
+                      wide
+                    />
+                    <Field
+                      label="Website or portfolio (optional)"
+                      value={data.website}
+                      onChange={(v) => update('website', v)}
+                      wide
+                    />
+                    <Field
+                      label="LinkedIn (optional)"
+                      value={data.linkedin}
+                      onChange={(v) => update('linkedin', v)}
+                      wide
+                    />
+                  </div>
+                  <div className="tip">
+                    <span>✧</span>
+                    <p>
+                      <b>A small tip for a strong start</b>Your city is enough. Keep your full
+                      address, BSN, and other sensitive details off your CV.
+                    </p>
+                  </div>
+                </>
+              )}
+              {active === 'profile' && (
+                <label className="field">
+                  <span>Professional summary</span>
+                  <textarea
+                    rows={8}
+                    value={data.summary}
+                    onChange={(e) => update('summary', e.target.value)}
+                    placeholder="Introduce your experience, strengths, and what you're looking for."
+                  />
+                  <small>Keep it focused: 3–4 sentences is a great start.</small>
+                </label>
+              )}
+              {['experience', 'education', 'projects'].includes(active) && (
+                <>
+                  {data[active].map((item, index) => (
+                    <div className="entry-editor" key={item.id}>
+                      <div className="entry-title">
+                        <b>
+                          {item.title ||
+                            `New ${active === 'experience' ? 'position' : active === 'education' ? 'education' : 'project'}`}
+                        </b>
+                        <button
+                          className="icon-button danger"
+                          aria-label={`Delete ${item.title || 'entry'}`}
+                          onClick={() => remove(active, item.id)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                      <div className="form-grid">
+                        <Field
+                          wide
+                          label={
+                            active === 'experience'
+                              ? 'Job title'
+                              : active === 'education'
+                                ? 'Degree or qualification'
+                                : 'Project name'
+                          }
+                          value={item.title}
+                          onChange={(v) => changeItem(active, item.id, 'title', v)}
+                        />
+                        <Field
+                          wide
+                          label={
+                            active === 'experience'
+                              ? 'Employer'
+                              : active === 'education'
+                                ? 'School or university'
+                                : 'Organisation or website'
+                          }
+                          value={item.company}
+                          onChange={(v) => changeItem(active, item.id, 'company', v)}
+                        />
+                        <Field
+                          wide
+                          label="Location"
+                          value={item.city}
+                          onChange={(v) => changeItem(active, item.id, 'city', v)}
+                        />
+                        <Field
+                          label="Start date"
+                          type="month"
+                          value={item.start}
+                          onChange={(v) => changeItem(active, item.id, 'start', v)}
+                        />
+                        {!item.current && (
+                          <Field
+                            label="End date"
+                            type="month"
+                            value={item.end}
+                            onChange={(v) => changeItem(active, item.id, 'end', v)}
+                          />
+                        )}
+                        <label className="checkbox wide">
+                          <input
+                            type="checkbox"
+                            checked={item.current || false}
+                            onChange={(e) =>
+                              changeItem(active, item.id, 'current', e.target.checked)
+                            }
+                          />{' '}
+                          {active === 'experience' ? 'I currently work here' : 'Ongoing'}
+                        </label>
+                        <label className="field wide">
+                          <span>Description & achievements</span>
+                          <textarea
+                            rows={5}
+                            value={item.description}
+                            onChange={(e) =>
+                              changeItem(active, item.id, 'description', e.target.value)
+                            }
+                            placeholder="Add one achievement per line."
+                          />
+                          <small>Each new line becomes a bullet point.</small>
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+                  <button className="add-button" onClick={() => add(active)}>
+                    <Plus size={16} />
+                    Add{' '}
+                    {active === 'experience'
+                      ? 'work experience'
+                      : active === 'education'
+                        ? 'education'
+                        : 'project'}
+                  </button>
+                </>
+              )}
+              {active === 'skills' && (
+                <>
+                  <label className="field">
+                    <span>Your skills</span>
+                    <textarea
+                      rows={5}
+                      value={data.skills}
+                      onChange={(e) => update('skills', e.target.value)}
+                      placeholder="Project management, Excel, Communication"
+                    />
+                    <small>Separate each skill with a comma.</small>
+                  </label>
+                  <div className="skill-chips">
+                    {data.skills
+                      .split(',')
+                      .filter((s) => s.trim())
+                      .map((s, i) => (
+                        <span key={i}>{s.trim()}</span>
+                      ))}
+                  </div>
+                </>
+              )}
+              {active === 'languages' && (
+                <>
+                  {data.languages.map((item) => (
+                    <div className="language-row" key={item.id}>
+                      <Field
+                        label="Language"
+                        value={item.name}
+                        onChange={(v) => changeItem('languages', item.id, 'name', v)}
+                      />
+                      <label className="field">
+                        <span>Proficiency</span>
+                        <select
+                          value={item.level}
+                          onChange={(e) =>
+                            changeItem('languages', item.id, 'level', e.target.value)
+                          }
+                        >
+                          {['Native', 'Fluent', 'Advanced', 'Intermediate', 'Basic'].map((l) => (
+                            <option key={l}>{l}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        className="icon-button danger"
+                        aria-label={`Delete ${item.name || 'language'}`}
+                        onClick={() => remove('languages', item.id)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  ))}
+                  <button className="add-button" onClick={() => add('languages')}>
+                    <Plus size={16} />
+                    Add language
+                  </button>
+                </>
+              )}
+              <div className="editor-footer">
+                <span>
+                  <ShieldCheck size={14} /> Your details stay in this browser
+                </span>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    const i = sections.findIndex((s) => s[0] === active);
+                    if (i < 6) setActive(sections[i + 1][0]);
+                    else setTab('design');
+                  }}
+                >
+                  Continue <ArrowRight size={16} />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="editor-content">
+              <div className="section-heading">
+                <span className="section-number">
+                  <Palette size={20} />
+                </span>
+                <div>
+                  <h2>A style that feels like you</h2>
+                  <p>A few thoughtful details make all the difference.</p>
+                </div>
+              </div>
+              <label className="field">
+                <span>CV language</span>
+                <select value={data.language} onChange={(e) => update('language', e.target.value)}>
+                  <option value="en">English</option>
+                  <option value="nl">Nederlands</option>
+                </select>
+                <small>
+                  Changes section headings and dates. Write your own content in your chosen
+                  language.
+                </small>
+              </label>
+              <h3 className="design-label">Choose your template</h3>
+              <div className="template-options">
+                {['modern', 'classic'].map((t) => (
+                  <button
+                    key={t}
+                    className={'template-option ' + (data.template === t ? 'chosen' : '')}
+                    onClick={() => update('template', t)}
+                  >
+                    <div className={'mini-page ' + t}>
+                      <b>Alex de Vries</b>
+                      <i />
+                      <i />
+                      <strong>EXPERIENCE</strong>
+                      <i />
+                      <i />
+                      <i />
+                      <strong>EDUCATION</strong>
+                      <i />
+                      <i />
+                    </div>
+                    <span>
+                      {t === 'modern' ? 'The Amsterdam' : 'The Classic'}
+                      {data.template === t && <Check size={15} />}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <h3 className="design-label">Accent colour</h3>
+              <div className="swatches">
+                {['#345648', '#253e60', '#6c4656', '#625441', '#282c31'].map((c, i) => (
+                  <button
+                    key={c}
+                    aria-label={['Forest green', 'Navy blue', 'Berry', 'Warm taupe', 'Charcoal'][i]}
+                    aria-pressed={data.color === c}
+                    style={{ background: c }}
+                    onClick={() => update('color', c)}
+                  >
+                    {data.color === c && <Check size={18} />}
+                  </button>
+                ))}
+              </div>
+              <button className="reset-button" onClick={() => setReset(true)}>
+                <RotateCcw size={15} /> Start with a blank CV
+              </button>
+            </div>
+          )}
+        </main>
+        <section className={'preview-pane ' + (mobile ? 'mobile-visible' : '')}>
+          <div className="preview-toolbar">
+            <span>
+              <span className="live-dot" /> LIVE PREVIEW
+            </span>
+            <div>
+              <span className="a4-tag">A4</span>
+              <button
+                className="mobile-back icon-button"
+                aria-label="Back to editor"
+                onClick={() => setMobile(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+          </div>
+          <div className="paper-wrap">
+            <article className={'cv-paper ' + data.template} style={{ '--cv-accent': data.color }}>
+              <div className={'cv-header ' + (data.photo ? 'with-photo' : '')}>
+                {data.photo && <img className="cv-photo" src={data.photo} alt="Profile portrait" />}
+                <h1>{data.name || 'Your name'}</h1>
+                <h2>{data.title || 'Your professional title'}</h2>
+                <div className="cv-contact">
+                  {[data.email, data.phone, data.city, data.website, data.linkedin]
+                    .filter(Boolean)
+                    .map((v) => (
+                      <span key={v}>{v}</span>
+                    ))}
+                </div>
+              </div>
+              {blocks(data).map((b) => (
+                <section className="cv-section" key={b.title}>
+                  <h3>{b.title}</h3>
+                  {b.type === 'paragraph' ? (
+                    <p>{b.text}</p>
+                  ) : (
+                    b.items.map((item) => (
+                      <div className="cv-entry" key={item.id}>
+                        <div className="cv-entry-heading">
+                          <h4>{item.title || 'Untitled'}</h4>
+                          <span>{period(item, data)}</span>
+                        </div>
+                        <div className="cv-company">
+                          {[item.company, item.city].filter(Boolean).join(' · ')}
+                        </div>
+                        {item.description && (
+                          <ul>
+                            {item.description
+                              .split('\n')
+                              .filter(Boolean)
+                              .map((line, i) => (
+                                <li key={i}>{line}</li>
+                              ))}
+                          </ul>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </section>
+              ))}
+              <div className="cv-page-bottom">
+                {data.name} <span>Curriculum vitae</span>
+              </div>
+            </article>
+          </div>
+          <div className="preview-caption">
+            <ShieldCheck size={14} />
+            <span>A4 format · Text-based PDF · Ready for your next step</span>
+          </div>
+          <p className="pagination-note">
+            Longer CVs automatically flow onto more pages in your PDF.
+          </p>
+          <div className="preview-bottom">
+            <span>Good things start with a great first impression.</span>
+            <Leaf size={19} />
+          </div>
+        </section>
+      </div>
+      {notice && (
+        <div className="toast" role="status">
+          <Check size={18} />
+          {notice}
+          <button
+            className="icon-button"
+            aria-label="Dismiss notification"
+            onClick={() => setNotice('')}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      {pendingImport && (
+        <div className="modal-backdrop">
+          <div
+            className="modal import-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Review CV import"
+          >
+            <button
+              className="modal-close icon-button"
+              aria-label="Cancel import"
+              onClick={() => setPendingImport(null)}
+            >
+              <X size={20} />
+            </button>
+            <FileText size={28} />
+            <h2>Continue where you left off.</h2>
+            <p className="import-filename">{pendingImport.filename}</p>
+            <p>
+              {pendingImport.exact
+                ? 'Your editable CV, including its photo and design, is ready to restore.'
+                : 'We extracted the text from this PDF. Review all fields after importing: jobs may be grouped together and dates, contact details, and photos may need to be added manually.'}
+            </p>
+            <div className="import-summary">
+              <b>{pendingImport.data.name || 'Imported CV'}</b>
+              <span>{pendingImport.data.title}</span>
+            </div>
+            {pendingImport.text && (
+              <details>
+                <summary>View extracted text</summary>
+                <pre>{pendingImport.text}</pre>
+              </details>
+            )}
+            <p>
+              Importing replaces the current draft. Save an editable copy first if you want to keep
+              it.
+            </p>
+            <div className="import-actions">
+              <button className="secondary" onClick={downloadBackup}>
+                Save current CV
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  setData(pendingImport.data);
+                  setPendingImport(null);
+                  setActive('personal');
+                  setTab('content');
+                  setMobile(false);
+                  setNotice('CV imported. Review your details and keep editing.');
+                }}
+              >
+                Import & continue <ArrowRight size={15} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {(reset || help) && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setReset(false);
+            setHelp(false);
+          }}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={reset ? 'Start a new CV' : 'CV guidance'}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="modal-close icon-button"
+              aria-label="Close dialog"
+              onClick={() => {
+                setReset(false);
+                setHelp(false);
+              }}
+            >
+              <X size={20} />
+            </button>
+            <Leaf size={28} />
+            <h2>{reset ? 'A fresh start?' : 'Make your next move count.'}</h2>
+            {reset ? (
+              <>
+                <p>
+                  This replaces the CV saved in this browser. Download your current CV first if you
+                  want to keep it.
+                </p>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setData({ ...emptyCV });
+                    setReset(false);
+                    setTab('content');
+                    setActive('personal');
+                  }}
+                >
+                  Start a blank CV <ArrowRight size={16} />
+                </button>
+              </>
+            ) : (
+              <>
+                <p>
+                  Start with the example and replace it with your own details, or choose “Start with
+                  a blank CV” under Design & layout.
+                </p>
+                <ul>
+                  <li>Put your most recent experience first.</li>
+                  <li>Focus on achievements and concrete results.</li>
+                  <li>Use Dutch or English to match the vacancy.</li>
+                  <li>Keep details relevant to the role you want.</li>
+                </ul>
+                <p>Your work saves on this device. Download your PDF when you’re ready to apply.</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+createRoot(document.getElementById('root')).render(<App />);
