@@ -33,6 +33,8 @@ ollama serve
 
 Enter the model name in the coach (default: `llama3.2:3b`). The coach sends the current answer directly to Ollama at `http://localhost:11434`; it does not use a remote AI service. CV content continues to be saved in the browser.
 
+Choose **Voice assistant** in the left navigation to ask questions about using Folio. Answers appear in the chat and are read aloud using your browser's built-in speech synthesis. The assistant uses the same local Ollama model through the Vite `/ollama` proxy; text-to-speech does not send audio anywhere.
+
 ## Photos and importing
 
 Use **Personal details → Upload photo** to add an optional JPG, PNG, or WebP image (up to 10 MB). Photos are centre-cropped to a square, resized locally, saved with your draft, and included in your PDF. You can change or remove the photo.

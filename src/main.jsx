@@ -25,10 +25,13 @@ import {
   CircleHelp,
   Bot,
   Send,
+  Volume2,
 } from 'lucide-react';
 import { Document, Page, Text, View, Image, StyleSheet, pdf } from '@react-pdf/renderer';
 import './style.css';
 import { emptyCV, backup, importCV, preparePhoto, resumablePDF, saveFile } from './cv-files';
+import { askAssistant } from './assistant';
+import { speakText, stopSpeaking } from './speech';
 
 const uid = () => crypto.randomUUID();
 const legacyExample = {
@@ -517,7 +520,9 @@ Huidige CV-data: ${JSON.stringify(cvData)}`;
       if (!initial && Object.keys(updates).length) {
         setData((current) => ({ ...current, ...updates }));
       }
-      const missingFields = findMissingCoachFields(nextData).filter((key) => !skipped.includes(key));
+      const missingFields = findMissingCoachFields(nextData).filter(
+        (key) => !skipped.includes(key),
+      );
       const requiredMissing = missingFields.filter((key) => !coachOptionalFields.includes(key));
       let nextPendingField = findCoachQuestionField(reply.reply, missingFields);
       let nextReply = reply.reply;
@@ -684,6 +689,128 @@ Huidige CV-data: ${JSON.stringify(cvData)}`;
       )}
       <small className="coach-privacy">
         Antwoorden worden lokaal verwerkt en werken direct door in je CV en preview.
+      </small>
+    </section>
+  );
+}
+function VoiceAssistant({ data, activePage, open }) {
+  const [question, setQuestion] = useState('');
+  const [status, setStatus] = useState('ready');
+  const [messages, setMessages] = useState([
+    {
+      role: 'assistant',
+      content: 'Ask me about using the CV builder. I will answer here and read the reply aloud.',
+    },
+  ]);
+  const [error, setError] = useState('');
+  const [speechError, setSpeechError] = useState('');
+  const messageList = useRef(null);
+  const busy = status === 'sending';
+
+  useEffect(() => {
+    messageList.current?.scrollTo({ top: messageList.current.scrollHeight, behavior: 'smooth' });
+  }, [messages, status]);
+
+  async function submit(event) {
+    event.preventDefault();
+    const prompt = question.trim();
+    if (!prompt || busy) return;
+
+    const history = [...messages, { role: 'user', content: prompt }];
+    setMessages(history);
+    setQuestion('');
+    setError('');
+    setSpeechError('');
+    setStatus('sending');
+    try {
+      const answer = await askAssistant(prompt, data, activePage, data.language, (speechIssue) =>
+        setSpeechError(speechIssue.message || 'Text-to-speech is not available.'),
+      );
+      setMessages([...history, { role: 'assistant', content: answer }]);
+    } catch (requestError) {
+      setError(
+        requestError.message || 'The assistant could not answer. Check Ollama and try again.',
+      );
+    } finally {
+      setStatus('ready');
+    }
+  }
+
+  function replay(text) {
+    try {
+      speakText(text, data.language);
+      setSpeechError('');
+    } catch (speechIssue) {
+      setSpeechError(speechIssue.message || 'Text-to-speech is not available.');
+    }
+  }
+
+  function stopAudio() {
+    try {
+      stopSpeaking();
+      setSpeechError('');
+    } catch (speechIssue) {
+      setSpeechError(speechIssue.message || 'Text-to-speech is not available.');
+    }
+  }
+
+  return (
+    <section className="coach-card voice-assistant" hidden={!open} aria-label="Voice assistant">
+      <div className="coach-heading">
+        <span className="coach-icon">
+          <Volume2 size={16} />
+        </span>
+        <div>
+          <b>Folio voice assistant</b>
+          <small>LOCAL OLLAMA · SPOKEN REPLIES</small>
+        </div>
+      </div>
+      <div className="coach-messages" ref={messageList} role="log" aria-live="polite">
+        {messages.map((message, index) => (
+          <div className={`voice-message ${message.role}`} key={index}>
+            <p className={`coach-message ${message.role}`}>{message.content}</p>
+            {message.role === 'assistant' && index > 0 && (
+              <button
+                type="button"
+                className="voice-replay"
+                onClick={() => replay(message.content)}
+                aria-label="Read this answer aloud"
+              >
+                <Volume2 size={13} /> Read aloud
+              </button>
+            )}
+          </div>
+        ))}
+        {busy && <p className="coach-typing">Ollama is preparing a spoken answer…</p>}
+      </div>
+      {error && (
+        <p className="coach-error" role="alert">
+          {error}
+        </p>
+      )}
+      {speechError && <p className="coach-note">{speechError}</p>}
+      <div className="voice-controls">
+        <button type="button" className="coach-skip" onClick={stopAudio}>
+          <Volume2 size={13} /> Stop speech
+        </button>
+      </div>
+      <form className="coach-form" onSubmit={submit}>
+        <textarea
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          placeholder="Ask a question about the CV builder…"
+          aria-label="Question for the voice assistant"
+          rows={2}
+          disabled={busy}
+        />
+        <div className="coach-actions">
+          <button type="submit" className="coach-send" disabled={busy || !question.trim()}>
+            <Send size={14} /> Ask
+          </button>
+        </div>
+      </form>
+      <small className="coach-privacy">
+        Your question is sent to Ollama on your computer. Replies are spoken using your browser.
       </small>
     </section>
   );
@@ -946,6 +1073,19 @@ function App() {
               <Bot size={18} />
               <span>CV-coach</span>
             </button>
+            <button
+              onClick={() => {
+                setActive('assistant');
+                setTab('content');
+                setMobile(false);
+              }}
+              className={
+                active === 'assistant' && tab === 'content' ? 'nav-item active' : 'nav-item'
+              }
+            >
+              <Volume2 size={18} />
+              <span>Voice assistant</span>
+            </button>
           </nav>
           <div className="sidebar-bottom">
             <div className="completion">
@@ -994,30 +1134,49 @@ function App() {
                 <span className="section-number">
                   {active === 'coach' ? (
                     <Bot size={20} />
+                  ) : active === 'assistant' ? (
+                    <Volume2 size={20} />
                   ) : (
                     `0${sections.findIndex((s) => s[0] === active) + 1}`
                   )}
                 </span>
                 <div>
                   <h2>
-                    {active === 'coach' ? 'CV-coach' : sections.find((s) => s[0] === active)[1]}
+                    {active === 'coach'
+                      ? 'CV-coach'
+                      : active === 'assistant'
+                        ? 'Voice assistant'
+                        : sections.find((s) => s[0] === active)[1]}
                   </h2>
                   <p>
                     {active === 'coach'
                       ? 'Answer a few questions and your CV updates as you go.'
-                      : {
-                          personal: 'Start with the essentials. Make it easy to reach you.',
-                          profile: 'A short introduction that sounds like you.',
-                          experience: 'Show what you did — and the difference you made.',
-                          education: 'Your learning journey, from the ground up.',
-                          skills: 'The things you bring to the table.',
-                          languages: 'Make your language skills part of your story.',
-                          projects: 'Give your personal work a place to shine.',
-                        }[active]}
+                      : active === 'assistant'
+                        ? 'Ask for help using Folio and hear the answer aloud.'
+                        : {
+                            personal: 'Start with the essentials. Make it easy to reach you.',
+                            profile: 'A short introduction that sounds like you.',
+                            experience: 'Show what you did — and the difference you made.',
+                            education: 'Your learning journey, from the ground up.',
+                            skills: 'The things you bring to the table.',
+                            languages: 'Make your language skills part of your story.',
+                            projects: 'Give your personal work a place to shine.',
+                          }[active]}
                   </p>
                 </div>
               </div>
               <CVCoach data={data} setData={setData} open={active === 'coach'} />
+              <VoiceAssistant
+                data={data}
+                activePage={
+                  active === 'assistant'
+                    ? 'Voice assistant'
+                    : active === 'coach'
+                      ? 'CV-coach'
+                      : sections.find((section) => section[0] === active)[1]
+                }
+                open={active === 'assistant'}
+              />
               {active === 'personal' && (
                 <>
                   <div className="photo-editor">
@@ -1290,7 +1449,7 @@ function App() {
                   </button>
                 </>
               )}
-              {active !== 'coach' && (
+              {active !== 'coach' && active !== 'assistant' && (
                 <div className="editor-footer">
                   <span>
                     <ShieldCheck size={14} /> Your details stay in this browser
