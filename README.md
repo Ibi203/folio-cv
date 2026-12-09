@@ -11,7 +11,7 @@ npm run dev
 
 Open http://localhost:5173. Build with `npm run build`; serve the build with `npm run preview`.
 
-Edit the example CV or choose **Design & layout → Start with a blank CV**. Add work experience, education, skills, languages, and projects. **Download PDF** exports your current details. CV language changes headings and date formatting; it does not translate your own writing.
+The CV starts blank: use **CV-coach** to work through missing details, or fill in the sections yourself. Add work experience, education, skills, languages, and projects. **Download PDF** exports your current details. CV language changes headings and date formatting; it does not translate your own writing.
 
 CV data stays in localStorage in your browser, without a server or account. Clearing browser data deletes the saved draft. PDF generation runs on your device with React PDF; long content automatically paginates. The continuous HTML preview approximates the PDF layout. Google Fonts are used for the editor; PDF fonts are embedded standard fonts.
 
@@ -32,6 +32,8 @@ ollama serve
 ```
 
 Enter the model name in the coach (default: `llama3.2:3b`). The coach sends the current answer directly to Ollama at `http://localhost:11434`; it does not use a remote AI service. CV content continues to be saved in the browser.
+
+Choose **Voice assistant** in the left navigation to ask questions about using Folio. Answers appear in the chat and are read aloud using your browser's built-in speech synthesis. The assistant uses the same local Ollama model through the Vite `/ollama` proxy; text-to-speech does not send audio anywhere.
 
 ## Photos and importing
 
