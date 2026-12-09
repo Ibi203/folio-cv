@@ -15,6 +15,24 @@ Edit the example CV or choose **Design & layout → Start with a blank CV**. Add
 
 CV data stays in localStorage in your browser, without a server or account. Clearing browser data deletes the saved draft. PDF generation runs on your device with React PDF; long content automatically paginates. The continuous HTML preview approximates the PDF layout. Google Fonts are used for the editor; PDF fonts are embedded standard fonts.
 
+## Local CV coach
+
+Choose **CV-coach** in the left navigation to open the guided flow in the CV Builder panel; it is separate from **Personal details**. After each answer, the coach updates the CV data and the preview on the right immediately. The other navigation items remain available for manual edits. The coach uses a local Ollama model. Install and start Ollama, then download a model:
+
+```sh
+ollama pull llama3.2:3b
+ollama serve
+```
+
+If Ollama is already running in the background, you can skip `ollama serve`. When Ollama blocks browser requests, allow the app's origin (`http://localhost:5173`) with `OLLAMA_ORIGINS` and restart Ollama. In PowerShell, for example:
+
+```powershell
+$env:OLLAMA_ORIGINS="http://localhost:5173"
+ollama serve
+```
+
+Enter the model name in the coach (default: `llama3.2:3b`). The coach sends the current answer directly to Ollama at `http://localhost:11434`; it does not use a remote AI service. CV content continues to be saved in the browser.
+
 ## Photos and importing
 
 Use **Personal details → Upload photo** to add an optional JPG, PNG, or WebP image (up to 10 MB). Photos are centre-cropped to a square, resized locally, saved with your draft, and included in your PDF. You can change or remove the photo.

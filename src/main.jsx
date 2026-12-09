@@ -23,6 +23,8 @@ import {
   Pencil,
   Leaf,
   CircleHelp,
+  Bot,
+  Send,
 } from 'lucide-react';
 import { Document, Page, Text, View, Image, StyleSheet, pdf } from '@react-pdf/renderer';
 import './style.css';
@@ -291,6 +293,320 @@ function Field({ label, value, onChange, wide, type = 'text', placeholder }) {
     </label>
   );
 }
+const coachSteps = [
+  { key: 'name', label: 'je naam', question: 'Wat is je volledige naam?', type: 'string' },
+  {
+    key: 'title',
+    label: 'je functietitel',
+    question: 'Welke professionele titel past bij jou?',
+    type: 'string',
+  },
+  {
+    key: 'email',
+    label: 'je e-mailadres',
+    question: 'Welk e-mailadres mogen werkgevers gebruiken?',
+    type: 'string',
+  },
+  {
+    key: 'phone',
+    label: 'je telefoonnummer',
+    question: 'Wat is je telefoonnummer? Dit mag je overslaan.',
+    type: 'string',
+  },
+  {
+    key: 'city',
+    label: 'je locatie',
+    question: 'In welke stad en welk land woon je?',
+    type: 'string',
+  },
+  {
+    key: 'website',
+    label: 'je website',
+    question: 'Heb je een portfolio of website om te delen?',
+    type: 'string',
+  },
+  {
+    key: 'linkedin',
+    label: 'je LinkedIn',
+    question: 'Wat is je LinkedIn-profiel? Dit mag je overslaan.',
+    type: 'string',
+  },
+  {
+    key: 'summary',
+    label: 'je profieltekst',
+    question: 'Vertel kort over je ervaring, sterke punten en wat voor werk je zoekt.',
+    type: 'string',
+  },
+  {
+    key: 'skills',
+    label: 'je vaardigheden',
+    question: 'Welke vaardigheden en tools beheers je? Noem ze in je eigen woorden.',
+    type: 'string',
+  },
+  {
+    key: 'experience',
+    label: 'je werkervaring',
+    question:
+      'Vertel over je werkervaring: functie, werkgever, locatie, periode en belangrijkste resultaten. Je mag meerdere banen noemen.',
+    type: 'entries',
+  },
+  {
+    key: 'education',
+    label: 'je opleiding',
+    question:
+      'Welke opleidingen of cursussen heb je gevolgd? Noem opleiding, instelling, locatie en periode.',
+    type: 'entries',
+  },
+  {
+    key: 'languages',
+    label: 'de talen die je spreekt',
+    question:
+      'Welke talen spreek je en hoe goed? Bijvoorbeeld: Nederlands (moedertaal), Engels (vloeiend).',
+    type: 'languages',
+  },
+  {
+    key: 'projects',
+    label: 'je projecten',
+    question:
+      'Wil je projecten toevoegen? Noem per project de naam, organisatie, periode en wat je hebt gedaan.',
+    type: 'entries',
+  },
+];
+function CVCoach({ setData, open }) {
+  const [model, setModel] = useState('llama3.2:3b');
+  const [stepIndex, setStepIndex] = useState(0);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [messages, setMessages] = useState([
+    {
+      role: 'assistant',
+      content:
+        'Hoi! Ik help je stap voor stap je CV invullen. Je antwoorden gaan alleen naar Ollama op je eigen computer. Een antwoord vervangt de huidige inhoud van dat veld; overslaan behoudt die.',
+    },
+    { role: 'assistant', content: coachSteps[0].question },
+  ]);
+  const messageList = useRef(null);
+
+  useEffect(() => {
+    messageList.current?.scrollTo({ top: messageList.current.scrollHeight, behavior: 'smooth' });
+  }, [messages]);
+
+  function continueFlow(index) {
+    const nextIndex = index + 1;
+    setStepIndex(nextIndex);
+    setMessages((current) => [
+      ...current,
+      {
+        role: 'assistant',
+        content:
+          nextIndex < coachSteps.length
+            ? coachSteps[nextIndex].question
+            : 'Je CV-inhoud is ingevuld! Je kunt alles nog aanpassen in de onderdelen hiernaast. Voeg eventueel een foto toe en kies daarna je ontwerp.',
+      },
+    ]);
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    const answer = input.trim();
+    const step = coachSteps[stepIndex];
+    if (!answer || !step || sending) return;
+    if (!model.trim()) {
+      setMessages((current) => [
+        ...current,
+        {
+          role: 'assistant',
+          content: 'Vul eerst de naam in van een lokaal Ollama-model, bijvoorbeeld llama3.2:3b.',
+        },
+      ]);
+      return;
+    }
+
+    setInput('');
+    setSending(true);
+    setMessages((current) => [...current, { role: 'user', content: answer }]);
+    try {
+      const response = await fetch('http://localhost:11434/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: model.trim(),
+          stream: false,
+          format: 'json',
+          messages: [
+            {
+              role: 'system',
+              content: `Je bent een Nederlandstalige CV-coach. Verwerk alleen informatie die de gebruiker letterlijk geeft; verzin niets. Het huidige CV-veld is "${step.key}" (${step.label}). Antwoord uitsluitend als JSON met de vorm {"value": ..., "confirmation": "..."}.
+Voor gewone velden is value een korte string in de woorden van de gebruiker. Voor skills is value een komma-gescheiden string. Voor "${step.key}" is value ${
+                step.type === 'languages'
+                  ? 'een array met objecten {"name":"", "level":"Native|Fluent|Advanced|Intermediate|Basic"}'
+                  : step.type === 'entries'
+                    ? 'een array met objecten {"title":"", "company":"", "city":"", "start":"YYYY-MM of leeg", "end":"YYYY-MM of leeg", "current":false, "description":""}. Zet resultaten in description, gescheiden door nieuwe regels'
+                    : 'een string'
+              }. Gebruik lege velden als de gebruiker die informatie niet gaf. Schrijf confirmation als een korte, vriendelijke bevestiging in het Nederlands.`,
+            },
+            { role: 'user', content: `Vraag: ${step.question}\nAntwoord: ${answer}` },
+          ],
+        }),
+      });
+      if (!response.ok) {
+        throw new Error(`Ollama gaf HTTP ${response.status}. Controleer of Ollama actief is.`);
+      }
+      const result = await response.json();
+      const extracted = JSON.parse(result.message?.content || '');
+      if (
+        step.type === 'string'
+          ? typeof extracted.value !== 'string'
+          : !Array.isArray(extracted.value)
+      ) {
+        throw new Error('Ollama gaf geen antwoord in het verwachte formaat. Probeer het nog eens.');
+      }
+
+      if (step.type === 'string') {
+        setData((current) => ({ ...current, [step.key]: extracted.value }));
+      } else if (step.type === 'languages') {
+        const values = extracted.value
+          .filter((item) => item && typeof item === 'object')
+          .map((item) => ({
+            id: crypto.randomUUID(),
+            name: typeof item.name === 'string' ? item.name : '',
+            level: ['Native', 'Fluent', 'Advanced', 'Intermediate', 'Basic'].includes(item.level)
+              ? item.level
+              : 'Fluent',
+          }));
+        setData((current) => ({ ...current, languages: values }));
+      } else {
+        const values = extracted.value
+          .filter((item) => item && typeof item === 'object')
+          .map((item) => ({
+            id: crypto.randomUUID(),
+            title: typeof item.title === 'string' ? item.title : '',
+            company: typeof item.company === 'string' ? item.company : '',
+            city: typeof item.city === 'string' ? item.city : '',
+            start:
+              typeof item.start === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(item.start)
+                ? item.start
+                : '',
+            end:
+              typeof item.end === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(item.end)
+                ? item.end
+                : '',
+            current: item.current === true,
+            description: typeof item.description === 'string' ? item.description : '',
+          }));
+        setData((current) => ({ ...current, [step.key]: values }));
+      }
+
+      setMessages((current) => [
+        ...current,
+        {
+          role: 'assistant',
+          content:
+            typeof extracted.confirmation === 'string'
+              ? extracted.confirmation
+              : `Bedankt, ik heb ${step.label} toegevoegd.`,
+        },
+      ]);
+      continueFlow(stepIndex);
+    } catch (error) {
+      setMessages((current) => [
+        ...current,
+        {
+          role: 'assistant',
+          content: `${error.message || 'Er ging iets mis.'} Controleer Ollama en het model, of probeer je antwoord opnieuw.`,
+        },
+      ]);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function skip() {
+    if (sending || stepIndex >= coachSteps.length) return;
+    setInput('');
+    setMessages((current) => [...current, { role: 'user', content: 'Overslaan' }]);
+    continueFlow(stepIndex);
+  }
+
+  return (
+    <section className="coach-card" id="cv-coach-panel" hidden={!open} aria-label="CV-chatcoach">
+      <div className="coach-heading">
+        <span className="coach-icon">
+          <Bot size={16} />
+        </span>
+        <div>
+          <b>CV-coach</b>
+          <small>
+            {stepIndex < coachSteps.length
+              ? `STAP ${stepIndex + 1} VAN ${coachSteps.length}`
+              : 'AFGEROND'}
+          </small>
+        </div>
+      </div>
+      <label className="coach-model">
+        <span>Lokaal Ollama-model</span>
+        <input
+          value={model}
+          onChange={(event) => setModel(event.target.value)}
+          aria-label="Ollama-modelnaam"
+        />
+      </label>
+      <div className="coach-messages" ref={messageList} role="log" aria-live="polite">
+        {messages.map((message, index) => (
+          <p className={`coach-message ${message.role}`} key={index}>
+            {message.content}
+          </p>
+        ))}
+        {sending && <p className="coach-typing">Ollama denkt na…</p>}
+      </div>
+      {stepIndex < coachSteps.length ? (
+        <form className="coach-form" onSubmit={submit}>
+          <textarea
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder="Typ je antwoord…"
+            aria-label="Je antwoord voor de CV-coach"
+            rows={2}
+            disabled={sending}
+          />
+          <div className="coach-actions">
+            <button type="button" className="coach-skip" onClick={skip} disabled={sending}>
+              Overslaan
+            </button>
+            <button
+              type="submit"
+              className="coach-send"
+              aria-label="Verstuur antwoord"
+              disabled={sending || !input.trim()}
+            >
+              <Send size={14} /> Verstuur
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button
+          className="coach-restart"
+          onClick={() => {
+            setStepIndex(0);
+            setMessages([
+              {
+                role: 'assistant',
+                content:
+                  'We lopen je CV nog een keer langs. Een antwoord vervangt de huidige inhoud van dat veld; overslaan behoudt die.',
+              },
+              { role: 'assistant', content: coachSteps[0].question },
+            ]);
+          }}
+        >
+          Opnieuw beginnen
+        </button>
+      )}
+      <small className="coach-privacy">
+        Antwoorden worden verwerkt door Ollama op je computer.
+      </small>
+    </section>
+  );
+}
 function App() {
   const [data, setData] = useState(() => {
     try {
@@ -538,6 +854,17 @@ function App() {
                 ) : null}
               </button>
             ))}
+            <button
+              onClick={() => {
+                setActive('coach');
+                setTab('content');
+                setMobile(false);
+              }}
+              className={active === 'coach' && tab === 'content' ? 'nav-item active' : 'nav-item'}
+            >
+              <Bot size={18} />
+              <span>CV-coach</span>
+            </button>
           </nav>
           <div className="sidebar-bottom">
             <div className="completion">
@@ -584,25 +911,32 @@ function App() {
             <div className="editor-content">
               <div className="section-heading">
                 <span className="section-number">
-                  0{sections.findIndex((s) => s[0] === active) + 1}
+                  {active === 'coach' ? (
+                    <Bot size={20} />
+                  ) : (
+                    `0${sections.findIndex((s) => s[0] === active) + 1}`
+                  )}
                 </span>
                 <div>
-                  <h2>{sections.find((s) => s[0] === active)[1]}</h2>
+                  <h2>
+                    {active === 'coach' ? 'CV-coach' : sections.find((s) => s[0] === active)[1]}
+                  </h2>
                   <p>
-                    {
-                      {
-                        personal: 'Start with the essentials. Make it easy to reach you.',
-                        profile: 'A short introduction that sounds like you.',
-                        experience: 'Show what you did — and the difference you made.',
-                        education: 'Your learning journey, from the ground up.',
-                        skills: 'The things you bring to the table.',
-                        languages: 'Make your language skills part of your story.',
-                        projects: 'Give your personal work a place to shine.',
-                      }[active]
-                    }
+                    {active === 'coach'
+                      ? 'Answer a few questions and your CV updates as you go.'
+                      : {
+                          personal: 'Start with the essentials. Make it easy to reach you.',
+                          profile: 'A short introduction that sounds like you.',
+                          experience: 'Show what you did — and the difference you made.',
+                          education: 'Your learning journey, from the ground up.',
+                          skills: 'The things you bring to the table.',
+                          languages: 'Make your language skills part of your story.',
+                          projects: 'Give your personal work a place to shine.',
+                        }[active]}
                   </p>
                 </div>
               </div>
+              <CVCoach setData={setData} open={active === 'coach'} />
               {active === 'personal' && (
                 <>
                   <div className="photo-editor">
@@ -868,21 +1202,23 @@ function App() {
                   </button>
                 </>
               )}
-              <div className="editor-footer">
-                <span>
-                  <ShieldCheck size={14} /> Your details stay in this browser
-                </span>
-                <button
-                  className="primary"
-                  onClick={() => {
-                    const i = sections.findIndex((s) => s[0] === active);
-                    if (i < 6) setActive(sections[i + 1][0]);
-                    else setTab('design');
-                  }}
-                >
-                  Continue <ArrowRight size={16} />
-                </button>
-              </div>
+              {active !== 'coach' && (
+                <div className="editor-footer">
+                  <span>
+                    <ShieldCheck size={14} /> Your details stay in this browser
+                  </span>
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      const i = sections.findIndex((s) => s[0] === active);
+                      if (i < 6) setActive(sections[i + 1][0]);
+                      else setTab('design');
+                    }}
+                  >
+                    Continue <ArrowRight size={16} />
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="editor-content">
