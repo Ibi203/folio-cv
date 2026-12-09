@@ -2,10 +2,8 @@ import React, { useEffect, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowRight,
-  ArrowLeft,
   Check,
   CheckCheck,
-  ChevronDown,
   Download,
   Printer,
   FileText,
@@ -17,7 +15,6 @@ import {
   FolderOpen,
   Plus,
   Trash2,
-  LayoutTemplate,
   Palette,
   ShieldCheck,
   RotateCcw,
