@@ -2,10 +2,10 @@ import React, { useEffect, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowRight,
-  ArrowLeft,
   Check,
   CheckCheck,
   Download,
+  Printer,
   FileText,
   UserRound,
   BriefcaseBusiness,
@@ -15,7 +15,6 @@ import {
   FolderOpen,
   Plus,
   Trash2,
-  LayoutTemplate,
   Palette,
   ShieldCheck,
   RotateCcw,
@@ -627,6 +626,7 @@ function App() {
   const [tab, setTab] = useState('content');
   const [mobile, setMobile] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [notice, setNotice] = useState('');
   const [saved, setSaved] = useState(true);
   const [reset, setReset] = useState(false);
@@ -675,10 +675,41 @@ function App() {
             description: '',
           },
     ]);
+  const makePDF = async () => resumablePDF(await pdf(<PDFDocument data={data} />).toBlob(), data);
+  async function printCV() {
+    setPrinting(true);
+    try {
+      const url = URL.createObjectURL(await makePDF());
+      document.getElementById('cv-print-frame')?.remove();
+      const frame = document.createElement('iframe');
+      frame.id = 'cv-print-frame';
+      frame.title = 'CV print';
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;';
+      frame.onload = () => {
+        setTimeout(() => {
+          try {
+            frame.contentWindow.focus();
+            frame.contentWindow.print();
+          } catch {
+            // Some browsers block printing PDFs from frames; open it so it can be printed there.
+            window.open(url, '_blank', 'noopener');
+          }
+          setPrinting(false);
+        }, 250);
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      };
+      frame.src = url;
+      document.body.appendChild(frame);
+    } catch (e) {
+      console.error(e);
+      setNotice('Your CV could not be prepared for printing. Please try again.');
+      setPrinting(false);
+    }
+  }
   async function download() {
     setBusy(true);
     try {
-      const blob = await resumablePDF(await pdf(<PDFDocument data={data} />).toBlob(), data);
+      const blob = await makePDF();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -771,10 +802,21 @@ function App() {
             <CheckCheck size={16} />
             {saved ? 'All changes saved' : 'Saving…'}
           </span>
-          <button className="primary" onClick={download} disabled={busy}>
-            <Download size={16} />
-            {busy ? 'Preparing PDF…' : 'Download PDF'}
-          </button>
+          <div className="export-group" role="group" aria-label="Export your CV">
+            <button
+              className="print-button"
+              onClick={printCV}
+              disabled={printing || busy}
+              title="Print your CV"
+            >
+              <Printer size={16} />
+              <span>{printing ? 'Preparing…' : 'Print'}</span>
+            </button>
+            <button className="primary" onClick={download} disabled={busy || printing}>
+              <Download size={16} />
+              <span>{busy ? 'Preparing PDF…' : 'Download PDF'}</span>
+            </button>
+          </div>
         </div>
       </header>
       <div className="app-shell">
